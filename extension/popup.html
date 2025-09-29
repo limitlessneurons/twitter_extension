@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Twitter Bookmark Downloader</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 Twitter Bookmarks</h1>
+            <p class="subtitle">Download and manage your bookmarks</p>
+        </header>
+
+        <main>
+            <!-- Sync Controls -->
+            <section class="sync-section">
+                <h2>Sync Options</h2>
+                <div class="sync-buttons">
+                    <button id="quickSyncBtn" class="btn btn-primary">
+                        <span class="btn-icon">⚡</span>
+                        Quick Sync
+                        <span class="btn-subtitle">Latest 200 bookmarks</span>
+                    </button>
+                    <button id="fullSyncBtn" class="btn btn-secondary">
+                        <span class="btn-icon">🔄</span>
+                        Full Sync
+                        <span class="btn-subtitle">All available bookmarks</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Progress Section -->
+            <section class="progress-section" id="progressSection" style="display: none;">
+                <h3>Sync Progress</h3>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-info">
+                    <span id="progressText">Preparing...</span>
+                    <span id="progressCount">0 bookmarks</span>
+                </div>
+                <button id="cancelSyncBtn" class="btn btn-danger btn-small">Cancel</button>
+            </section>
+
+            <!-- Statistics -->
+            <section class="stats-section">
+                <h2>Statistics</h2>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <span class="stat-value" id="totalBookmarks">0</span>
+                        <span class="stat-label">Total Bookmarks</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="totalSyncs">0</span>
+                        <span class="stat-label">Syncs Performed</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="lastSync">Never</span>
+                        <span class="stat-label">Last Sync</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Export Options -->
+            <section class="export-section">
+                <h2>Export Data</h2>
+                <div class="export-buttons">
+                    <button id="exportJsonBtn" class="btn btn-outline">
+                        <span class="btn-icon">📄</span>
+                        Export JSON
+                    </button>
+                    <button id="exportCsvBtn" class="btn btn-outline">
+                        <span class="btn-icon">📊</span>
+                        Export CSV
+                    </button>
+                </div>
+            </section>
+
+            <!-- Sync History -->
+            <section class="history-section">
+                <h2>Recent Syncs</h2>
+                <div class="sync-history" id="syncHistory">
+                    <p class="no-data">No syncs performed yet</p>
+                </div>
+                <button id="clearHistoryBtn" class="btn btn-danger btn-small">Clear History</button>
+            </section>
+
+            <!-- Settings -->
+            <section class="settings-section">
+                <h2>Settings</h2>
+                <div class="settings-group">
+                    <label>
+                        <input type="checkbox" id="humanLikeScrolling" checked>
+                        Human-like scrolling patterns
+                    </label>
+                    <label>
+                        <input type="number" id="scrollDelay" min="500" max="5000" value="1000">
+                        Scroll delay (ms)
+                    </label>
+                    <label>
+                        <input type="number" id="quickSyncLimit" min="50" max="500" value="200">
+                        Quick sync limit
+                    </label>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <p class="version">Version 1.0.0</p>
+            <p class="warning">⚠️ Use responsibly to avoid rate limiting</p>
+        </footer>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

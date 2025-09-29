@@ -1,0 +1,50 @@
+📚 Twitter Bookmark Extension - Quick User Guide
+
+🚀 Getting Started (5 Steps)
+
+Step 1: Navigate to Twitter Bookmarks
+- Go to Twitter.com or X.com  
+- Click on "Bookmarks" in the sidebar (or go to /bookmarks)
+
+Step 2: Open the Extension
+- Click the 📚 extension icon in your browser toolbar
+- Pin it for easy access if needed
+
+Step 3: Choose Sync Type
+- ⚡ Quick Sync: Downloads latest ~200 bookmarks (1-2 minutes)
+- 🔄 Full Sync: Downloads ALL bookmarks (5-15 minutes)
+
+Step 4: Start Syncing
+- Click your preferred sync button
+- Watch the progress bar - don't close the tab!
+- Extension will automatically scroll and collect bookmarks
+
+Step 5: Export Your Data
+- 📄 Export JSON: For developers/backup (structured data)
+- 📊 Export CSV: For Excel/spreadsheets (table format)
+
+⚙️ Settings (Optional)
+
+- Human-like scrolling: ✅ Recommended (avoids detection)
+- Scroll delay: 1000ms default (increase if rate-limited)  
+- Quick sync limit: 200 bookmarks default
+
+❓ Troubleshooting
+
+"No bookmarks found"
+→ Make sure you're on the /bookmarks page
+
+"Sync failed" 
+→ Wait 15 minutes, then try Quick Sync with longer delay
+
+"Extension not working"
+→ Refresh Twitter page and try again
+
+📊 Your Data
+
+- Statistics: View total bookmarks and sync history
+- Storage: Everything saved locally in your browser
+- Privacy: No data sent to external servers
+
+---
+⚡ Pro Tip: Use Quick Sync daily, Full Sync monthly for best results!
