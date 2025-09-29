@@ -144,6 +144,20 @@ section h3 {
     display: block;
 }
 
+.btn-highlights {
+    background: linear-gradient(135deg, #8b5cf6, #a855f7);
+    color: white;
+}
+
+.btn-highlights:hover {
+    background: linear-gradient(135deg, #7c3aed, #9333ea);
+}
+
+.btn-highlights:disabled {
+    background: #d1d5db;
+    color: #9ca3af;
+}
+
 /* Sync Buttons */
 .sync-buttons {
     display: flex;
@@ -211,6 +225,76 @@ section h3 {
     color: #718096;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+}
+
+/* Profile Highlights */
+.profiles-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.profile-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    transition: all 0.2s;
+}
+
+.profile-item:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e0;
+}
+
+.profile-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.profile-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid #e2e8f0;
+}
+
+.profile-details {
+    display: flex;
+    flex-direction: column;
+}
+
+.profile-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: #1a202c;
+}
+
+.profile-handle {
+    font-size: 12px;
+    color: #718096;
+}
+
+.profile-stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.highlight-count {
+    font-size: 12px;
+    font-weight: 500;
+    color: #4a5568;
+}
+
+.export-profile-btn {
+    padding: 4px 8px;
+    font-size: 11px;
 }
 
 /* Export Buttons */

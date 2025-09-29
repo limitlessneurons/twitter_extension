@@ -24,6 +24,7 @@ class BookmarkPopup {
         // Buttons
         this.quickSyncBtn = safeGetElement('quickSyncBtn');
         this.fullSyncBtn = safeGetElement('fullSyncBtn');
+        this.highlightsSyncBtn = safeGetElement('highlightsSyncBtn');
         this.cancelSyncBtn = safeGetElement('cancelSyncBtn');
         this.exportJsonBtn = safeGetElement('exportJsonBtn');
         this.exportCsvBtn = safeGetElement('exportCsvBtn');
@@ -43,6 +44,10 @@ class BookmarkPopup {
         // History
         this.syncHistory = safeGetElement('syncHistory');
 
+        // Profiles
+        this.totalProfiles = safeGetElement('totalProfiles');
+        this.profilesList = safeGetElement('profilesList');
+
         // Settings
         this.humanLikeScrolling = safeGetElement('humanLikeScrolling');
         this.scrollDelay = safeGetElement('scrollDelay');
@@ -60,6 +65,7 @@ class BookmarkPopup {
         // Sync buttons
         safeAddListener(this.quickSyncBtn, 'click', () => this.startSync('quick'));
         safeAddListener(this.fullSyncBtn, 'click', () => this.startSync('full'));
+        safeAddListener(this.highlightsSyncBtn, 'click', () => this.startSync('highlights'));
         safeAddListener(this.cancelSyncBtn, 'click', () => this.cancelSync());
 
         // Export buttons
@@ -119,10 +125,19 @@ class BookmarkPopup {
             return;
         }
 
-        // Check if we're on bookmarks page
-        if (!tab.url.includes('/bookmarks')) {
-            this.showError('Please navigate to your Twitter bookmarks page');
-            return;
+        // Check appropriate page based on sync type
+        if (syncType === 'highlights') {
+            const isProfilePage = this.isProfileUrl(tab.url);
+            if (!isProfilePage) {
+                this.showError('Please navigate to a Twitter profile page for highlights sync');
+                return;
+            }
+        } else {
+            // Check if we're on bookmarks page for bookmark sync
+            if (!tab.url.includes('/bookmarks')) {
+                this.showError('Please navigate to your Twitter bookmarks page');
+                return;
+            }
         }
 
         const settings = await this.getSettings();
@@ -163,13 +178,17 @@ class BookmarkPopup {
     }
 
     handleSyncComplete(data) {
-        const { syncId, syncType, bookmarksCount, duration } = data;
+        const { syncId, syncType, bookmarksCount, highlightsCount, profile, duration } = data;
         
         this.isActiveSync = false;
         this.hideProgress();
         
-        // Show success message
-        this.showSuccess(`${syncType} sync completed! Found ${bookmarksCount} bookmarks in ${Math.round(duration / 1000)}s`);
+        // Show success message based on sync type
+        if (syncType === 'highlights') {
+            this.showSuccess(`Highlights sync completed! Found ${highlightsCount} highlights from @${profile?.handle} in ${Math.round(duration / 1000)}s`);
+        } else {
+            this.showSuccess(`${syncType} sync completed! Found ${bookmarksCount} bookmarks in ${Math.round(duration / 1000)}s`);
+        }
         
         // Refresh UI data
         this.loadStoredData();
@@ -179,7 +198,9 @@ class BookmarkPopup {
             id: syncId,
             type: syncType,
             timestamp: Date.now(),
-            bookmarksCount: bookmarksCount,
+            bookmarksCount: bookmarksCount || 0,
+            highlightsCount: highlightsCount || 0,
+            profile: profile,
             duration: duration
         });
     }
@@ -210,16 +231,20 @@ class BookmarkPopup {
         this.progressSection.style.display = 'block';
         this.quickSyncBtn.disabled = true;
         this.fullSyncBtn.disabled = true;
+        this.highlightsSyncBtn.disabled = true;
         this.quickSyncBtn.classList.add('pulse');
         this.fullSyncBtn.classList.add('pulse');
+        this.highlightsSyncBtn.classList.add('pulse');
     }
 
     hideProgress() {
         this.progressSection.style.display = 'none';
         this.quickSyncBtn.disabled = false;
         this.fullSyncBtn.disabled = false;
+        this.highlightsSyncBtn.disabled = false;
         this.quickSyncBtn.classList.remove('pulse');
         this.fullSyncBtn.classList.remove('pulse');
+        this.highlightsSyncBtn.classList.remove('pulse');
         
         // Reset progress bar
         this.progressFill.style.width = '0%';
@@ -229,9 +254,9 @@ class BookmarkPopup {
 
     async loadStoredData() {
         try {
-            const result = await chrome.storage.local.get(['merged', 'syncs']);
+            const result = await chrome.storage.local.get(['merged', 'syncs', 'profiles']);
             
-            // Update statistics
+            // Update bookmark statistics
             const merged = result.merged || { bookmarks: [], count: 0 };
             const syncs = result.syncs || {};
             
@@ -248,6 +273,10 @@ class BookmarkPopup {
             
             // Update sync history
             this.updateSyncHistory(syncs);
+            
+            // Update profiles UI
+            const profiles = result.profiles || {};
+            this.updateProfilesUI(profiles);
             
         } catch (error) {
             console.error('Failed to load stored data:', error);
@@ -279,6 +308,113 @@ class BookmarkPopup {
         // This will be handled by the background script
         // Just refresh the UI
         setTimeout(() => this.loadStoredData(), 500);
+    }
+
+    updateProfilesUI(profiles) {
+        const profileCount = Object.keys(profiles).length;
+        
+        if (this.totalProfiles) {
+            this.totalProfiles.textContent = profileCount;
+        }
+        
+        if (!this.profilesList) {
+            return;
+        }
+        
+        if (profileCount === 0) {
+            this.profilesList.innerHTML = '<p class="no-data">No profiles synced yet</p>';
+            return;
+        }
+        
+        const profilesHtml = Object.entries(profiles)
+            .sort((a, b) => b[1].merged.last_updated - a[1].merged.last_updated)
+            .map(([handle, data]) => `
+                <div class="profile-item">
+                    <div class="profile-info">
+                        <img src="${data.profile_info.avatar || ''}" class="profile-avatar" alt="${handle}">
+                        <div class="profile-details">
+                            <div class="profile-name">${data.profile_info.display_name || handle}</div>
+                            <div class="profile-handle">@${handle}</div>
+                        </div>
+                    </div>
+                    <div class="profile-stats">
+                        <span class="highlight-count">${data.merged.count || 0} highlights</span>
+                        <button class="btn btn-small export-profile-btn" data-handle="${handle}">Export</button>
+                    </div>
+                </div>
+            `).join('');
+        
+        this.profilesList.innerHTML = profilesHtml;
+        
+        // Add event listeners for profile export buttons
+        this.profilesList.querySelectorAll('.export-profile-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const handle = e.target.getAttribute('data-handle');
+                this.exportProfileHighlights(handle);
+            });
+        });
+
+        // Add error handling for profile avatars
+        this.profilesList.querySelectorAll('.profile-avatar').forEach(img => {
+            img.addEventListener('error', () => {
+                img.style.display = 'none';
+            });
+        });
+    }
+
+    async exportProfileHighlights(handle) {
+        try {
+            const result = await chrome.storage.local.get(['profiles']);
+            const profiles = result.profiles || {};
+            
+            if (!profiles[handle]) {
+                this.showError('Profile not found');
+                return;
+            }
+            
+            const profileData = profiles[handle];
+            const highlights = profileData.merged.highlights || [];
+            
+            if (highlights.length === 0) {
+                this.showError(`No highlights found for @${handle}`);
+                return;
+            }
+            
+            // Create JSON export
+            const content = JSON.stringify(highlights, null, 2);
+            const filename = `${handle}_highlights_${this.formatDateForFilename()}.json`;
+            
+            // Create download
+            this.createDownload(content, filename, 'application/json');
+            
+            this.showSuccess(`Exported ${highlights.length} highlights from @${handle}`);
+            
+        } catch (error) {
+            console.error('Export profile highlights failed:', error);
+            this.showError(`Export failed: ${error.message}`);
+        }
+    }
+
+    createDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        
+        // Try Chrome downloads API first, fallback to manual download
+        if (typeof chrome !== 'undefined' && chrome.downloads) {
+            try {
+                chrome.downloads.download({
+                    url: url,
+                    filename: filename,
+                    saveAs: true
+                });
+            } catch (downloadError) {
+                console.warn('Chrome downloads API failed, using fallback:', downloadError);
+                this.fallbackDownload(url, filename);
+            }
+        } else {
+            // Fallback for browsers that don't support downloads API
+            this.fallbackDownload(url, filename);
+        }
     }
 
     async exportData(format) {
@@ -466,6 +602,37 @@ class BookmarkPopup {
 
     formatDateForFilename() {
         return new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-');
+    }
+
+    isProfileUrl(url) {
+        try {
+            const urlObj = new URL(url);
+            const hostname = urlObj.hostname;
+            
+            // Check if we're on Twitter/X
+            if (hostname !== 'twitter.com' && hostname !== 'x.com') {
+                return false;
+            }
+            
+            // Check if URL matches profile pattern but exclude system pages
+            const profilePattern = /\/(twitter|x)\.com\/([^\/\?]+)(?:\/highlights)?(?:\?|$)/;
+            const match = url.match(profilePattern);
+            
+            if (!match) return false;
+            
+            const username = match[2];
+            
+            // Exclude Twitter's system pages
+            const systemPages = [
+                'i', 'explore', 'notifications', 'messages', 'bookmarks',
+                'lists', 'communities', 'settings', 'help', 'tos', 'privacy'
+            ];
+            
+            return !systemPages.includes(username.toLowerCase());
+        } catch (error) {
+            console.error('Error validating profile URL:', error);
+            return false;
+        }
     }
 }
 
