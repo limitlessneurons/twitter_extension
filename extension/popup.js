@@ -47,6 +47,8 @@ class BookmarkPopup {
         // Profiles
         this.totalProfiles = safeGetElement('totalProfiles');
         this.profilesList = safeGetElement('profilesList');
+        this.showAllProfilesBtn = null; // Will be created dynamically
+        this.showingAllProfiles = false;
 
         // Settings
         this.humanLikeScrolling = safeGetElement('humanLikeScrolling');
@@ -326,8 +328,16 @@ class BookmarkPopup {
             return;
         }
         
-        const profilesHtml = Object.entries(profiles)
-            .sort((a, b) => b[1].merged.last_updated - a[1].merged.last_updated)
+        // Sort profiles by last updated (most recent first)
+        const sortedProfiles = Object.entries(profiles)
+            .sort((a, b) => b[1].merged.last_updated - a[1].merged.last_updated);
+        
+        // Determine how many profiles to show
+        const profilesToShow = this.showingAllProfiles ? sortedProfiles : sortedProfiles.slice(0, 1);
+        const hasMoreProfiles = sortedProfiles.length > 1;
+        
+        // Generate HTML for visible profiles
+        const profilesHtml = profilesToShow
             .map(([handle, data]) => `
                 <div class="profile-item">
                     <div class="profile-info">
@@ -335,6 +345,7 @@ class BookmarkPopup {
                         <div class="profile-details">
                             <div class="profile-name">${data.profile_info.display_name || handle}</div>
                             <div class="profile-handle">@${handle}</div>
+                            <div class="profile-last-sync">Last synced ${this.formatTimestamp(data.merged.last_updated)}</div>
                         </div>
                     </div>
                     <div class="profile-stats">
@@ -344,7 +355,24 @@ class BookmarkPopup {
                 </div>
             `).join('');
         
-        this.profilesList.innerHTML = profilesHtml;
+        // Create toggle button HTML if there are more profiles
+        let toggleButtonHtml = '';
+        if (hasMoreProfiles) {
+            const remainingCount = sortedProfiles.length - (this.showingAllProfiles ? 0 : 1);
+            const buttonText = this.showingAllProfiles 
+                ? '⏶ Show Less' 
+                : `⏷ View All Profiles (${profileCount})`;
+            
+            toggleButtonHtml = `
+                <div class="profiles-toggle">
+                    <button class="btn btn-outline btn-small show-all-profiles-btn">
+                        ${buttonText}
+                    </button>
+                </div>
+            `;
+        }
+        
+        this.profilesList.innerHTML = profilesHtml + toggleButtonHtml;
         
         // Add event listeners for profile export buttons
         this.profilesList.querySelectorAll('.export-profile-btn').forEach(btn => {
@@ -354,12 +382,25 @@ class BookmarkPopup {
             });
         });
 
+        // Add event listener for show all profiles button
+        const showAllBtn = this.profilesList.querySelector('.show-all-profiles-btn');
+        if (showAllBtn) {
+            showAllBtn.addEventListener('click', () => {
+                this.toggleAllProfiles(profiles);
+            });
+        }
+
         // Add error handling for profile avatars
         this.profilesList.querySelectorAll('.profile-avatar').forEach(img => {
             img.addEventListener('error', () => {
                 img.style.display = 'none';
             });
         });
+    }
+
+    toggleAllProfiles(profiles) {
+        this.showingAllProfiles = !this.showingAllProfiles;
+        this.updateProfilesUI(profiles);
     }
 
     async exportProfileHighlights(handle) {
