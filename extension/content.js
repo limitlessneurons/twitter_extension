@@ -1,5 +1,9 @@
 // Twitter Bookmark Downloader - Content Script
-class TwitterBookmarkScraper {
+// Prevent duplicate class declaration
+if (typeof TwitterBookmarkScraper !== 'undefined') {
+    console.log('TwitterBookmarkScraper already exists, skipping redeclaration');
+} else {
+    window.TwitterBookmarkScraper = class TwitterBookmarkScraper {
     constructor() {
         this.isActive = false;
         this.syncType = null;
@@ -12,16 +16,8 @@ class TwitterBookmarkScraper {
         this.stuckCounter = 0;
         this.maxStuckCount = 3;
         
-        // Connect to background script
-        try {
-            if (chrome.runtime && chrome.runtime.connect) {
-                this.port = chrome.runtime.connect({ name: 'content' });
-                this.port.onMessage.addListener((message) => this.handleMessage(message));
-            }
-        } catch (error) {
-            console.log('Extension context invalidated, connection failed');
-            this.port = null;
-        }
+        // Connect to background script with retry logic
+        this.connectToBackground();
         
         // Initialize when DOM is ready
         if (document.readyState === 'loading') {
@@ -31,24 +27,177 @@ class TwitterBookmarkScraper {
         }
     }
 
+    connectToBackground() {
+        try {
+            if (!chrome.runtime || !chrome.runtime.connect) {
+                console.error('Chrome runtime not available');
+                this.port = null;
+                return;
+            }
+
+            // Disconnect existing port if any
+            if (this.port) {
+                try {
+                    this.port.disconnect();
+                } catch (e) {
+                    // Ignore disconnect errors
+                }
+            }
+
+            console.log('Connecting to background script...');
+            this.port = chrome.runtime.connect({ name: 'content' });
+            
+            this.port.onMessage.addListener((message) => this.handleMessage(message));
+            
+            this.port.onDisconnect.addListener(() => {
+                console.log('Port disconnected from background script');
+                this.port = null;
+                
+                // Don't auto-reconnect to avoid infinite loops
+                // The background script will re-inject when needed
+            });
+
+            console.log('Successfully connected to background script');
+            
+        } catch (error) {
+            console.error('Failed to connect to background script:', error);
+            this.port = null;
+        }
+    }
+
     initialize() {
-        console.log('Twitter Bookmark Scraper initialized');
+        console.log('Twitter Scraper initialized');
         
-        // Verify we're on Twitter bookmarks page
-        if (!this.isOnBookmarksPage()) {
-            console.log('Not on Twitter bookmarks page');
+        // Verify we're on a valid page (bookmarks or profile)
+        if (!this.isOnBookmarksPage() && !this.isOnProfilePage()) {
+            console.log('Not on Twitter bookmarks or profile page');
             return;
         }
 
         // Set up mutation observer for dynamic content
         this.setupMutationObserver();
         
-        console.log('Content script ready for bookmark scraping');
+        console.log('Content script ready for scraping');
     }
 
     isOnBookmarksPage() {
         return window.location.href.includes('/bookmarks') && 
                (window.location.hostname === 'twitter.com' || window.location.hostname === 'x.com');
+    }
+
+    isOnProfilePage() {
+        const url = window.location.href;
+        const hostname = window.location.hostname;
+        
+        // Check if we're on Twitter/X
+        if (hostname !== 'twitter.com' && hostname !== 'x.com') {
+            return false;
+        }
+        
+        // Check if URL matches profile pattern (twitter.com/username) but not special pages
+        const profilePattern = /\/(twitter|x)\.com\/([^\/\?]+)(?:\/highlights)?(?:\?|$)/;
+        const match = url.match(profilePattern);
+        
+        if (!match) return false;
+        
+        const username = match[2];
+        
+        // Exclude Twitter's system pages
+        const systemPages = [
+            'i', 'explore', 'notifications', 'messages', 'bookmarks',
+            'lists', 'communities', 'settings', 'help', 'tos', 'privacy'
+        ];
+        
+        return !systemPages.includes(username.toLowerCase());
+    }
+
+    async extractCurrentProfile() {
+        const profile = {
+            handle: '',
+            display_name: '',
+            avatar: '',
+            follower_count: ''
+        };
+        
+        try {
+            // Extract handle from URL
+            const urlMatch = window.location.href.match(/\/(twitter|x)\.com\/([^\/\?]+)/);
+            if (urlMatch) {
+                profile.handle = urlMatch[2];
+            }
+            
+            // Extract display name
+            const displayNameSelectors = [
+                '[data-testid="UserName"] span span',
+                '[data-testid="UserName"] span:first-child span',
+                'h1[role="heading"] span span'
+            ];
+            
+            for (const selector of displayNameSelectors) {
+                const element = document.querySelector(selector);
+                if (element && element.textContent.trim() && !element.textContent.includes('@')) {
+                    profile.display_name = element.textContent.trim();
+                    break;
+                }
+            }
+            
+            // Extract avatar
+            const avatarSelectors = [
+                '[data-testid="UserAvatar"] img',
+                '[data-testid="primaryColumn"] img[alt*="avatar" i]'
+            ];
+            
+            for (const selector of avatarSelectors) {
+                const element = document.querySelector(selector);
+                if (element && element.src) {
+                    profile.avatar = element.src;
+                    break;
+                }
+            }
+            
+            // Extract follower count (optional)
+            const followerElement = document.querySelector('[href$="/verified_followers"] span, [href$="/followers"] span');
+            if (followerElement) {
+                profile.follower_count = followerElement.textContent.trim();
+            }
+            
+        } catch (error) {
+            console.error('Error extracting profile info:', error);
+        }
+        
+        return profile;
+    }
+
+    async navigateToHighlights() {
+        if (window.location.href.includes('/highlights')) {
+            return true; // Already on highlights page
+        }
+        
+        try {
+            // Find highlights tab link
+            const highlightsSelectors = [
+                'a[href$="/highlights"]',
+                'a[role="tab"][href*="/highlights"]',
+                'nav a[href*="/highlights"]'
+            ];
+            
+            for (const selector of highlightsSelectors) {
+                const highlightsLink = document.querySelector(selector);
+                if (highlightsLink) {
+                    console.log('Navigating to highlights page...');
+                    highlightsLink.click();
+                    await this.waitForPageLoad();
+                    return true;
+                }
+            }
+            
+            console.log('Highlights tab not found, user may not have any highlights');
+            return false;
+            
+        } catch (error) {
+            console.error('Error navigating to highlights:', error);
+            return false;
+        }
     }
 
     setupMutationObserver() {
@@ -74,6 +223,11 @@ class TwitterBookmarkScraper {
     }
 
     handleMessage(message) {
+        if (!this.port) {
+            console.error('No port connection available for handling message:', message);
+            return;
+        }
+
         switch (message.action) {
             case 'startSync':
                 this.startSync(message.syncType, message.settings, message.syncId);
@@ -82,8 +236,11 @@ class TwitterBookmarkScraper {
                 this.stopSync();
                 break;
             case 'ping':
+                console.log('Received ping, sending pong');
                 this.port.postMessage({ action: 'pong' });
                 break;
+            default:
+                console.log('Unknown message action:', message.action);
         }
     }
 
@@ -103,19 +260,51 @@ class TwitterBookmarkScraper {
         this.bookmarks = [];
         this.scrollAttempts = 0;
         this.stuckCounter = 0;
+        this.currentProfile = null;
 
-        // Verify we're still on bookmarks page
-        if (!this.isOnBookmarksPage()) {
-            this.sendError('Please navigate to Twitter bookmarks page');
-            this.stopSync();
-            return;
+        // Handle different sync types
+        if (syncType === 'highlights') {
+            // Verify we're on a profile page
+            if (!this.isOnProfilePage()) {
+                this.sendError('Please navigate to a Twitter profile page');
+                this.stopSync();
+                return;
+            }
+            
+            // Extract current profile information
+            this.currentProfile = await this.extractCurrentProfile();
+            if (!this.currentProfile.handle) {
+                this.sendError('Could not detect profile information');
+                this.stopSync();
+                return;
+            }
+            
+            // Navigate to highlights if not already there
+            this.sendProgress(0, `Preparing to sync @${this.currentProfile.handle} highlights...`, 0);
+            const highlightsNavigated = await this.navigateToHighlights();
+            if (!highlightsNavigated) {
+                this.sendError('Could not access highlights for this profile');
+                this.stopSync();
+                return;
+            }
+            
+        } else {
+            // Verify we're on bookmarks page for bookmark sync
+            if (!this.isOnBookmarksPage()) {
+                this.sendError('Please navigate to Twitter bookmarks page');
+                this.stopSync();
+                return;
+            }
         }
 
         // Wait for page to be fully loaded
         await this.waitForPageLoad();
         
         // Start the scraping process
-        this.sendProgress(0, 'Starting sync...', 0);
+        const message = syncType === 'highlights' 
+            ? `Syncing @${this.currentProfile.handle} highlights...`
+            : 'Starting bookmark sync...';
+        this.sendProgress(0, message, 0);
         
         try {
             await this.performSync();
@@ -415,16 +604,27 @@ class TwitterBookmarkScraper {
     }
 
     sendCompletion() {
-        console.log(`Sync completed: ${this.bookmarks.length} bookmarks`);
+        const itemType = this.syncType === 'highlights' ? 'highlights' : 'bookmarks';
+        console.log(`Sync completed: ${this.bookmarks.length} ${itemType}`);
+        
+        const completionData = {
+            syncId: this.syncId,
+            syncType: this.syncType,
+            totalFound: this.bookmarks.length
+        };
+
+        if (this.syncType === 'highlights') {
+            completionData.highlights = this.bookmarks;
+            completionData.profile = this.currentProfile;
+            completionData.bookmarks = [];
+        } else {
+            completionData.bookmarks = this.bookmarks;
+            completionData.highlights = [];
+        }
         
         this.port.postMessage({
             action: 'complete',
-            data: {
-                syncId: this.syncId,
-                syncType: this.syncType,
-                bookmarks: this.bookmarks,
-                totalFound: this.bookmarks.length
-            }
+            data: completionData
         });
         
         this.stopSync();
@@ -457,6 +657,7 @@ class TwitterBookmarkScraper {
         return new Promise(resolve => setTimeout(resolve, ms));
     }
 }
+} // Close the class declaration guard
 
 // Initialize the scraper
 let scraper;
@@ -469,24 +670,112 @@ if (document.readyState === 'loading') {
 }
 
 function initScraper() {
-    // Only initialize on Twitter bookmark pages
-    if (window.location.href.includes('/bookmarks') && 
-        (window.location.hostname === 'twitter.com' || window.location.hostname === 'x.com')) {
-        scraper = new TwitterBookmarkScraper();
+    // Prevent multiple initialization
+    if (window.scraperInitialized) {
+        console.log('Scraper already initialized, checking if still valid...');
+        
+        // If scraper exists and has a valid connection, we're good
+        if (scraper && scraper.port) {
+            console.log('Existing scraper is valid');
+            return;
+        } else {
+            console.log('Existing scraper is invalid, reinitializing...');
+            window.scraperInitialized = false;
+            scraper = null;
+        }
+    }
+
+    // Check if TwitterBookmarkScraper is available
+    if (typeof window.TwitterBookmarkScraper === 'undefined') {
+        console.error('TwitterBookmarkScraper class not available');
+        return;
+    }
+
+    try {
+        // Initialize on Twitter bookmark pages or profile pages
+        const isBookmarkPage = window.location.href.includes('/bookmarks') && 
+                              (window.location.hostname === 'twitter.com' || window.location.hostname === 'x.com');
+        
+        if (isBookmarkPage) {
+            console.log('Initializing scraper for bookmarks page');
+            scraper = new window.TwitterBookmarkScraper();
+            window.scraperInitialized = true;
+        } else {
+            // Check if we're on a profile page
+            const tempScraper = new window.TwitterBookmarkScraper();
+            if (tempScraper.isOnProfilePage()) {
+                console.log('Initializing scraper for profile page');
+                scraper = tempScraper;
+                window.scraperInitialized = true;
+            } else {
+                console.log('Not on a valid Twitter page for scraping');
+            }
+        }
+    } catch (error) {
+        console.error('Failed to initialize scraper:', error);
+        window.scraperInitialized = false;
+        scraper = null;
     }
 }
 
 // Handle navigation changes (SPA routing)
 let lastUrl = location.href;
+let navigationTimeout;
+
 new MutationObserver(() => {
     const url = location.href;
     if (url !== lastUrl) {
+        console.log(`Navigation detected: ${lastUrl} -> ${url}`);
         lastUrl = url;
-        if (scraper && !url.includes('/bookmarks')) {
-            scraper.stopSync();
-            scraper = null;
-        } else if (!scraper && url.includes('/bookmarks')) {
-            initScraper();
+        
+        // Clear any pending navigation handler
+        if (navigationTimeout) {
+            clearTimeout(navigationTimeout);
         }
+        
+        // Delay handling to avoid rapid fire navigation events
+        navigationTimeout = setTimeout(() => {
+            const isBookmarkPage = url.includes('/bookmarks');
+            const hostname = window.location.hostname;
+            const isTwitterSite = hostname === 'twitter.com' || hostname === 'x.com';
+            
+            if (!isTwitterSite) {
+                console.log('Not on Twitter site, cleaning up scraper');
+                if (scraper) {
+                    scraper.stopSync();
+                    scraper = null;
+                    window.scraperInitialized = false;
+                }
+                return;
+            }
+            
+            // Check if current page is valid for scraping
+            let isValidPage = isBookmarkPage;
+            if (!isValidPage && scraper) {
+                try {
+                    isValidPage = scraper.isOnProfilePage();
+                } catch (error) {
+                    console.error('Error checking profile page:', error);
+                    isValidPage = false;
+                }
+            }
+            
+            if (scraper && !isValidPage) {
+                console.log('Left valid page, stopping sync and cleaning up');
+                scraper.stopSync();
+                scraper = null;
+                window.scraperInitialized = false;
+            } else if (!scraper && isTwitterSite) {
+                // Only try to initialize if we don't have an active sync happening
+                // and we're clearly on a valid page
+                if (isBookmarkPage) {
+                    console.log('Navigated to bookmarks page, initializing scraper');
+                    window.scraperInitialized = false;
+                    initScraper();
+                }
+                // Don't auto-initialize for profile pages to avoid conflicts
+                // Let the user trigger sync manually
+            }
+        }, 500);
     }
 }).observe(document, { subtree: true, childList: true });

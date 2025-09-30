@@ -8,6 +8,8 @@
 html, body {
     height: auto;
     min-height: 500px;
+    min-width: 500px;
+    width: 500px;
 }
 
 body {
@@ -17,12 +19,15 @@ body {
     background: #f7fafc;
     margin: 0;
     padding: 0;
+    width: 500px !important;
+    min-width: 500px !important;
 }
 
 .container {
-    width: 600px;
+    width: 500px !important;
+    min-width: 500px;
     min-height: 500px;
-    max-height: 600px;
+    max-height: 700px;
     overflow-y: auto;
     background: white;
     border-radius: 8px;
@@ -144,6 +149,20 @@ section h3 {
     display: block;
 }
 
+.btn-highlights {
+    background: linear-gradient(135deg, #8b5cf6, #a855f7);
+    color: white;
+}
+
+.btn-highlights:hover {
+    background: linear-gradient(135deg, #7c3aed, #9333ea);
+}
+
+.btn-highlights:disabled {
+    background: #d1d5db;
+    color: #9ca3af;
+}
+
 /* Sync Buttons */
 .sync-buttons {
     display: flex;
@@ -211,6 +230,97 @@ section h3 {
     color: #718096;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+}
+
+/* Profile Highlights */
+.profiles-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.profile-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    transition: all 0.2s;
+}
+
+.profile-item:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e0;
+}
+
+.profile-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.profile-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid #e2e8f0;
+}
+
+.profile-details {
+    display: flex;
+    flex-direction: column;
+}
+
+.profile-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: #1a202c;
+}
+
+.profile-handle {
+    font-size: 12px;
+    color: #718096;
+}
+
+.profile-last-sync {
+    font-size: 10px;
+    color: #a0aec0;
+    margin-top: 2px;
+}
+
+.profile-stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.highlight-count {
+    font-size: 12px;
+    font-weight: 500;
+    color: #4a5568;
+}
+
+.export-profile-btn {
+    padding: 4px 8px;
+    font-size: 11px;
+}
+
+.profiles-toggle {
+    margin-top: 12px;
+    text-align: center;
+}
+
+.show-all-profiles-btn {
+    min-width: 120px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.show-all-profiles-btn:hover {
+    transform: translateY(-1px);
 }
 
 /* Export Buttons */
@@ -366,7 +476,7 @@ footer {
 }
 
 /* Responsive */
-@media (max-width: 400px) {
+@media (max-width: 300px) {
     .container {
         width: 100%;
         height: 100vh;

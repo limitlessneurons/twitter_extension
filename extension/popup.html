@@ -28,6 +28,11 @@
                         Full Sync
                         <span class="btn-subtitle">All available bookmarks</span>
                     </button>
+                    <button id="highlightsSyncBtn" class="btn btn-highlights">
+                        <span class="btn-icon">📌</span>
+                        Sync Profile Highlights
+                        <span class="btn-subtitle">Current profile's pinned tweets</span>
+                    </button>
                 </div>
             </section>
 
@@ -60,6 +65,20 @@
                         <span class="stat-value" id="lastSync">Never</span>
                         <span class="stat-label">Last Sync</span>
                     </div>
+                </div>
+            </section>
+
+            <!-- Profile Highlights -->
+            <section class="profiles-section">
+                <h2>Profile Highlights</h2>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <span class="stat-value" id="totalProfiles">0</span>
+                        <span class="stat-label">Profiles Synced</span>
+                    </div>
+                </div>
+                <div class="profiles-list" id="profilesList">
+                    <p class="no-data">No profiles synced yet</p>
                 </div>
             </section>
 
